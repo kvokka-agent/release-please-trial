@@ -9,3 +9,5 @@ permissions:
 jobs:
   release:
     uses: kvokka/gh-workflows/.github/workflows/release.yml@v0.1.0
+    with:
+      files: release-files
