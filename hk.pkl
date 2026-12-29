@@ -1,0 +1,11 @@
+/// The Git hooks of this repository. mise.toml declares all they need. CI and some machines add the set of
+/// https://github.com/kvokka/dotfiles.
+amends "hk:/Config.pkl"
+
+steps {
+  ["manifests"] {
+    glob = List("plugins/**", ".claude-plugin/**", ".agents/plugins/**", "release-please-config.json",
+      ".release-please-manifest.json", "tests/manifests.sh")
+    check = "tests/manifests.sh"
+  }
+}

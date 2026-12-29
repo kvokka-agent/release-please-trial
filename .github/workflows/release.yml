@@ -8,6 +8,4 @@ permissions:
   pull-requests: write
 jobs:
   release:
-    uses: kvokka/gh-workflows/.github/workflows/release.yml@a4761d3bb93d9e68396b3b83a4a49db1fbffe91b
-    with:
-      files: release-files
+    uses: kvokka/gh-workflows/.github/workflows/release.yml@v0.1.0

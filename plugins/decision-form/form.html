@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>Decisions</title>
+<style>
+body { margin: 0; }
+/* the frame takes the height of the content and the form the width of the frame, whatever the user's sheet sets */
+html, body, .eva-root, .eu-shell { min-height: 0 !important; }
+.eu-accordion { box-sizing: border-box; max-width: none !important; }
+[hidden] { display: none !important; }
+.eu-textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; resize: vertical; }
+.df-question { margin: 0; font: inherit; font-weight: bold; color: var(--eu-ink); }
+.df-context { margin: 4px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--eu-border-soft); }
+.df-question, .df-context { white-space: pre-wrap; }
+/* Scale the text relative to the theme's heading and panel fonts. */
+.df-title, .df-question, .df-context, .df-option, .eu-acc-panel .eu-textarea { font-size: 1.4em; }
+.eu-acc-trigger, .eu-acc-panel { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .df-title { grid-column: 2 / 4; }
+  .eu-acc-jp:empty { display: none; }
+  .eu-acc-trigger .eu-acc-jp { grid-area: 2 / 2 / 3 / 4; justify-self: start; transform-origin: left; }
+}
+.df-option { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 6px 0; cursor: pointer; }
+.df-option input { font: inherit; width: 1em; height: 1em; margin: calc((1lh - 1em) / 2) 0 0; accent-color: var(--eu-accent); }
+.df-option b { color: var(--eu-ink); }
+.df-option span { grid-column: 2; white-space: pre-wrap; }
+.df-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.df-status { color: var(--eu-muted); white-space: pre-wrap; }
+/*look*/
+.eu-shell {
+  --eu-bg: var(--color-background-primary, Canvas);
+  --eu-surface: var(--color-background-secondary, Canvas);
+  --eu-ink: var(--color-text-primary, CanvasText);
+  --eu-muted: var(--color-text-secondary, GrayText);
+  --eu-accent: var(--color-ring-primary, AccentColor);
+  --eu-accent-ink: var(--color-background-primary, Canvas);
+  --eu-border: var(--color-border-primary, GrayText);
+  --eu-border-soft: var(--color-border-secondary, var(--eu-border));
+  color: var(--eu-ink);
+  font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+}
+.eu-accordion { border: 1px solid var(--eu-border); border-radius: var(--border-radius-md, 8px); background: var(--eu-surface); overflow: hidden; }
+.eu-acc-item + .eu-acc-item { border-top: 1px solid var(--eu-border-soft); }
+.eu-acc-header { margin: 0; font: inherit; }
+.eu-acc-trigger {
+  width: 100%; display: grid; grid-template-columns: 2ch 1fr auto 1ch; align-items: baseline; gap: 10px;
+  padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.eu-acc-num { color: var(--eu-muted); }
+.eu-acc-jp { color: var(--eu-accent); font-size: 12px; }
+.eu-acc-chevron { color: var(--eu-muted); transition: transform 120ms; }
+.eu-acc-trigger[aria-expanded="true"] .eu-acc-chevron { transform: rotate(90deg); }
+.eu-acc-panel { padding: 0 12px 12px calc(2ch + 22px); color: var(--eu-muted); }
+.eu-textarea { padding: 6px 8px; border: 1px solid var(--eu-border); border-radius: var(--border-radius-md, 8px); background: var(--eu-bg); color: var(--eu-ink); font: inherit; }
+.eu-btn { padding: 6px 14px; border: 1px solid var(--eu-accent); border-radius: var(--border-radius-md, 8px); background: var(--eu-accent); color: var(--eu-accent-ink); font: inherit; cursor: pointer; }
+.eu-btn:disabled { opacity: 0.4; cursor: default; }
+:focus-visible { outline: 2px solid var(--eu-accent); outline-offset: -2px; }
+/*look*/
+</style>
+<div class="eva-root">
+  <form class="eu-shell" data-user>
+    <div class="eu-accordion"></div>
+    <div class="df-foot">
+      <button class="eu-btn" data-variant="primary" disabled>Send</button>
+      <span class="df-status" role="status"></span>
+    </div>
+  </form>
+</div>
+<script>
+const host = window.parent, page = document.documentElement, form = document.querySelector('form');
+const list = form.querySelector('.eu-accordion'), send = form.querySelector('.eu-btn'), status = form.querySelector('.df-status');
+const waiting = new Map();
+let calls = 0;
+
+const post = message => host.postMessage({ jsonrpc: '2.0', ...message }, '*');
+const request = (method, params, timeout) => new Promise((done, failed) => {
+  const id = ++calls;
+  const timer = timeout && setTimeout(() => { waiting.delete(id); failed(); }, timeout);
+  waiting.set(id, data => {
+    clearTimeout(timer);
+    data.error ? failed(data.error) : done(data.result);
+  });
+  post({ id, method, params });
+});
+const el = (tag, props, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+function context(given) {
+  for (const [name, value] of Object.entries(given?.styles?.variables ?? {})) if (value) page.style.setProperty(name, value);
+  if (given?.theme) page.style.colorScheme = given.theme;
+}
+
+let cacheView = false, revision = 0, rows;
+
+async function view(update) {
+  if (!cacheView) return {};
+  try {
+    const result = await request('tools/call', { name: 'form_view', arguments: { id: 'FORM_ID', ...update } }, 5000);
+    if (result.isError) throw 0;
+    return result._meta ?? {};
+  } catch {
+    cacheView = false;
+    if (!send.disabled || !update) status.textContent = 'Draft unavailable. Keep this form open until you send.';
+    return {};
+  }
+}
+
+// Start saving on input. The host can destroy the frame without delivering blur or teardown.
+let saving = false, pending = false;
+async function save() {
+  if (!cacheView || send.disabled) return;
+  if (saving) {
+    pending = true;
+    return;
+  }
+  saving = true;
+  do {
+    pending = false;
+    await view({ revision: ++revision, rows });
+  } while (pending && cacheView && !send.disabled);
+  saving = false;
+}
+function flushPending() {
+  if (pending && cacheView && !send.disabled) {
+    pending = false;
+    void view({ revision: ++revision, rows });
+  }
+}
+window.addEventListener('blur', flushPending);
+
+function lock() {
+  send.disabled = true;
+  for (const field of form.querySelectorAll('input, textarea')) field.disabled = true;
+  status.textContent = 'Sent.';
+}
+
+async function show(decisions) {
+  if (rows) return;
+  rows = [];
+  const saved = await view();
+  if (saved.sent) {
+    list.hidden = true;
+    lock();
+    return;
+  }
+  revision = saved.revision ?? 0;
+  list.replaceChildren(...decisions.map((decision, i) => {
+    const recommended = decision.options[0].title.replace(/^\s*\d+[A-ZА-ЯЁ][.):]\s+(?=\S)/u, '');
+    const title = el('span', { className: 'df-title', textContent: recommended });
+    const changed = el('span', { className: 'eu-acc-jp' });
+    const trigger = el('button', { type: 'button', className: 'eu-acc-trigger' },
+      el('span', { className: 'eu-acc-num', textContent: i + 1 }), title, changed,
+      el('span', { className: 'eu-acc-chevron', textContent: '›' }));
+    const radio = (value, defaultChecked = false) => el('input', { type: 'radio', name: 'pick' + i, value, defaultChecked });
+    const custom = radio('');
+    const own = el('textarea', { className: 'eu-textarea', rows: 5, ariaLabel: 'Your own answer' });
+    const question = el('h4', { id: 'question' + i, className: 'df-question', textContent: decision.question });
+    const context = el('p', { id: 'context' + i, className: 'df-context', textContent: decision.context });
+    const panel = el('div', { className: 'eu-acc-panel', hidden: true }, question, context,
+      ...decision.options.map((option, j) => el('label', { className: 'df-option' },
+        radio(option.title, j === 0),
+        el('b', { textContent: option.title + (j ? '' : ' (recommended)') }),
+        el('span', { textContent: option.detail ?? '' }))),
+      el('label', { className: 'df-option' }, custom, el('b', { textContent: 'Your own answer' })),
+      own);
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-labelledby', question.id);
+    panel.setAttribute('aria-describedby', context.id);
+    const options = [...panel.querySelectorAll('input')];
+    const row = saved.rows?.[i] ?? { open: false, option: 0, custom: false, text: '' };
+    rows.push(row);
+    own.value = row.text;
+    own.oninvalid = () => { if (panel.hidden) trigger.click(); };
+    const refresh = () => {
+      panel.hidden = !row.open;
+      trigger.setAttribute('aria-expanded', row.open);
+      const pick = row.custom ? custom : options[row.option];
+      pick.checked = true;
+      const answer = row.text.trim();
+      custom.value = answer ? `${decision.topic} — ${answer}` : '';
+      own.setCustomValidity(custom.checked && !custom.value ? 'Enter your answer or choose an option.' : '');
+      title.textContent = custom.checked ? decision.topic : pick.defaultChecked ? recommended : pick.value;
+      changed.textContent = custom.checked ? 'Your own answer' : pick.defaultChecked ? '' : 'changed';
+    };
+    refresh();
+    trigger.onclick = () => {
+      row.open = !row.open;
+      refresh();
+      save();
+    };
+    panel.oninput = ({ target }) => {
+      if (target === own) {
+        row.text = own.value;
+        row.custom = !!row.text.trim();
+      } else {
+        row.custom = target === custom;
+        if (row.custom) own.focus();
+        else row.option = options.indexOf(target);
+      }
+      refresh();
+      save();
+    };
+    return el('div', { className: 'eu-acc-item' }, el('h3', { className: 'eu-acc-header' }, trigger), panel);
+  }));
+  send.disabled = false;
+}
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  flushPending();
+  const picks = [...form.querySelectorAll('input:checked')];
+  const lines = picks.flatMap((pick, i) => pick.defaultChecked ? [] : [`${i + 1}: ${pick.value}`]);
+  const text = lines.length
+    ? ['My answers. Every decision I do not list stands as you recommended.', ...lines].join('\n')
+    : `All ${picks.length} decisions stand as you recommended.`;
+  send.disabled = true;
+  try {
+    if ((await request('ui/message', { role: 'user', content: [{ type: 'text', text }] }))?.isError) throw 0;
+    lock();
+    void view({ revision: ++revision, sent: true });
+  } catch {
+    send.disabled = false;
+    status.textContent = 'This client did not take the answer. Send it as a message:\n' + text;
+  }
+};
+
+addEventListener('message', ({ source, data }) => {
+  if (source !== host || data?.jsonrpc !== '2.0') return;
+  if (data.method === 'ui/notifications/tool-input') void show(data.params.arguments.decisions);
+  else if (data.method === 'ui/notifications/host-context-changed') context(data.params);
+  else if (data.method && data.id !== undefined) {
+    if (data.method === 'ui/resource-teardown') flushPending();
+    post({ id: data.id, result: {} });
+  }
+  else if (waiting.has(data.id)) {
+    waiting.get(data.id)(data);
+    waiting.delete(data.id);
+  }
+});
+new ResizeObserver(() => post({
+  method: 'ui/notifications/size-changed',
+  params: { width: page.scrollWidth, height: Math.ceil(page.getBoundingClientRect().height) },
+})).observe(page);
+request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'decision-form', version: '1' }, appCapabilities: {} })
+  .then(result => {
+    cacheView = !!result?.hostCapabilities?.serverTools;
+    context(result?.hostContext);
+    post({ method: 'ui/notifications/initialized' });
+  });
+</script>
+</html>

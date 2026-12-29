@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""MCP server on stdio for the decision form and its transient view state."""
+
+import html
+import json
+import secrets
+import sys
+import time
+from collections import OrderedDict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+CONFIG = Path("~/.config/decision-form").expanduser()
+URI = "ui://decision-form/form.html"
+MIME = "text/html;profile=mcp-app"
+TOOL = {
+    "name": "decide",
+    "description": (
+        "Put questions to the user as one form instead of a list in your reply. Each question is a decision that "
+        "shows your recommended answer as its title and opens to the question, its context and the options. "
+        "The user changes only what they disagree with. It is for two or more questions that each have an answer you "
+        "recommend, in a graphical client that renders MCP Apps; in a terminal ask in text. Do not repeat the "
+        "questions in your reply."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "required": ["decisions"],
+        "properties": {"decisions": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The decisions, in the order to settle them.",
+            "items": {
+                "type": "object",
+                "required": ["topic", "question", "context", "options"],
+                "properties": {
+                    "topic": {"type": "string", "pattern": r"\S",
+                              "description": "A short neutral heading for a custom answer, e.g. Session storage."},
+                    "question": {"type": "string", "pattern": r"\S",
+                                 "description": "Ask the actual question, e.g. Where should we store sessions?"},
+                    "context": {"type": "string", "pattern": r"\S",
+                                "description": "Explain the situation and constraints shared by the options. Plain text."},
+                    "options": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "Give your recommendation first, then the others from most to least fitting.",
+                        "items": {
+                            "type": "object",
+                            "required": ["title"],
+                            "properties": {
+                                "title": {"type": "string", "pattern": r"\S",
+                                          "description": "A short answer that stands alone, e.g. Keep sessions in Redis."},
+                                "detail": {"type": "string",
+                                           "description": "Explain the reasons and costs of this option. Plain text."},
+                            },
+                        },
+                    },
+                },
+            },
+        }},
+    },
+    "_meta": {"ui": {"resourceUri": URI}},
+}
+SHOWN = (
+    "The form is in front of the user. End your turn and read their next message as their answers. It lists "
+    "changed decisions by row number. A custom answer starts with its topic. Unlisted decisions keep the "
+    "recommended answer. If they say no form appeared, put the same decisions to them as text."
+)
+VIEW = {
+    "name": "form_view",
+    "description": "Restore or cache this form's UI state in session memory. Never posts an answer or writes files.",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "string"},
+            "revision": {"type": "integer"},
+            "rows": {"type": "array", "items": {"type": "object"}},
+            "sent": {"type": "boolean"},
+        },
+        "required": ["id"],
+    },
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    "_meta": {"ui": {"visibility": ["app"]}},
+}
+VIEW_TTL = 24 * 60 * 60
+views = OrderedDict()
+
+
+def expire_views():
+    # Accepted edits move to the end, so cleanup stops at the first live form.
+    now = time.monotonic()
+    while views and next(iter(views.values()))[0] <= now:
+        views.popitem(last=False)
+    return now + VIEW_TTL
+
+
+def form_view(args):
+    expires = expire_views()
+    key = args.get("id")
+    if key not in views:
+        return {"isError": True, "content": [{"type": "text", "text": "This form's session has ended."}]}
+    _, current = views[key]
+    revision = args.get("revision")
+    if revision is None:
+        return {"content": [], "_meta": current}
+    # The host can deliver edits out of order, even after a successful send.
+    if not current.get("sent") and revision > current["revision"]:
+        state = {"sent": True} if args.get("sent") else {"revision": revision, "rows": args["rows"]}
+        views[key] = (expires, state)
+        views.move_to_end(key)
+    return {"content": []}
+
+
+def page():
+    """The form, with the user's stylesheet in place of the built-in look and the user's data attributes."""
+    before, look, after = (ROOT / "form.html").read_text().split("/*look*/")
+    sheet, data = CONFIG / "style.css", CONFIG / "data"
+    attributes = "".join(f' data-{html.escape(name)}="{html.escape(value)}"' for name, _, value in
+                         (word.partition("=") for word in (data.read_text().split() if data.exists() else [])))
+    # A client can remount the same HTML snapshot many times. Identical questions in another snapshot are separate.
+    key = secrets.token_urlsafe()
+    views[key] = (expire_views(), {"revision": 0})
+    return (before + (sheet.read_text() if sheet.exists() else look) + after.replace("FORM_ID", key)).replace(
+        " data-user", attributes)
+
+
+def valid(args):
+    def filled(value):
+        return isinstance(value, str) and value.strip()
+
+    decisions = args.get("decisions")
+    return isinstance(decisions, list) and decisions and all(
+        isinstance(d, dict) and all(filled(d.get(key)) for key in ("topic", "question", "context"))
+        and isinstance(d.get("options"), list) and d["options"] and all(
+            isinstance(o, dict) and filled(o.get("title")) and isinstance(o.get("detail", ""), str)
+            for o in d["options"])
+        for d in decisions)
+
+
+def answer(method, params):
+    if method == "initialize":
+        version = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
+        return {"protocolVersion": params["protocolVersion"], "capabilities": {"tools": {}, "resources": {}},
+                "serverInfo": {"name": "decision-form", "version": version}}
+    if method == "ping":
+        return {}
+    if method == "tools/list":
+        return {"tools": [TOOL, VIEW]}
+    if method == "tools/call" and params.get("name") == VIEW["name"]:
+        return form_view(params["arguments"])
+    if method == "tools/call" and params.get("name") == TOOL["name"]:
+        if valid(params.get("arguments") or {}):
+            return {"content": [{"type": "text", "text": SHOWN}]}
+        return {"isError": True, "content": [{"type": "text", "text": "`decisions` does not fit the tool's schema."}]}
+    if method == "resources/list":
+        return {"resources": [{"uri": URI, "name": "Decisions", "mimeType": MIME}]}
+    if method == "resources/read" and params.get("uri") == URI:
+        return {"contents": [{"uri": URI, "mimeType": MIME, "text": page()}]}
+    raise LookupError(f"decision-form does not answer {method} {json.dumps(params)}")
+
+
+for line in sys.stdin:
+    message = json.loads(line)
+    if "id" not in message or "method" not in message:
+        continue
+    reply = {"jsonrpc": "2.0", "id": message["id"]}
+    try:
+        reply["result"] = answer(message["method"], message.get("params") or {})
+    except Exception as error:  # the client shows the reason: an unknown request, a style that cannot be read
+        reply["error"] = {"code": -32601 if isinstance(error, LookupError) else -32603, "message": str(error)}
+    print(json.dumps(reply), flush=True)
