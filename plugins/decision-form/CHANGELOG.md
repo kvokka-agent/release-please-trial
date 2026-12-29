@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/kvokka-agent/release-please-trial/compare/decision-form-v0.2.5...decision-form-v0.3.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **decision-form:** Rename style.css to rows.css before the update.
+
+### Added
+
+* **decision-form:** Dark rows with a new style file ([#22](https://github.com/kvokka-agent/release-please-trial/issues/22)) ([53dc75e](https://github.com/kvokka-agent/release-please-trial/commit/53dc75e469255af3c1ad59f2ba4e0bc4815a5675))
+
 ## [0.2.5](https://github.com/kvokka-agent/release-please-trial/compare/decision-form-v0.2.4...decision-form-v0.2.5) (2026-12-29)
 
 
