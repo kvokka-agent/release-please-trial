@@ -58,3 +58,4 @@ when the view is ready. For hosted UI such as GitHub comments, capture the actua
   the private temporary directory for diagnosis.
 - Review both images before sharing. The tool leaves the PNGs in a private temporary directory outside
   the worktrees. It never commits, pushes, posts a comment or modifies a pull request.
+d
