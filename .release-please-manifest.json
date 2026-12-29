@@ -1,7 +1,7 @@
 {
   "plugins/before-after": "0.1.3",
   "plugins/decision-form": "0.3.0",
-  "plugins/gate-guard": "0.1.1",
+  "plugins/gate-guard": "1.0.0",
   "plugins/grill-me-gently": "0.2.1",
   "plugins/project-video": "0.4.1",
   "plugins/session-hold": "0.1.2",
