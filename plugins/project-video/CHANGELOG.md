@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/kvokka-agent/release-please-trial/compare/project-video-v0.4.0...project-video-v0.4.1) (2026-12-29)
+
+
+### Internal
+
+* Release each plugin through one release pull request ([c28cbb4](https://github.com/kvokka-agent/release-please-trial/commit/c28cbb4205e9d4863aadd2af0b5344ae7ff7de3b))
+
 ## 0.4.0
 
 - Run on Bun 1.5 instead of Node.js and npm. To move a project that has a film or a documentation site:
