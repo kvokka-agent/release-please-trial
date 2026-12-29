@@ -54,3 +54,5 @@ The app controls how often it runs.
 The [configuration](renovate.json) pairs each style release with the
 digest of its ZIP archive. Review the package tests before merging.
 Projects receive updated styles when they adopt the next Guide release.
+
+Trial.
