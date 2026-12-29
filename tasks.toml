@@ -1,0 +1,7 @@
+[check]
+description = "Run the tool and look for the outside service, which is the branch service-up"
+run = ["sh tools/hello | grep -q '^hello'", "git ls-remote --exit-code https://github.com/kvokka-agent/release-please-trial refs/heads/service-up"]
+
+[release-files]
+description = "Build the archive of the release in dist"
+run = "sh build.sh"

@@ -1,0 +1,5 @@
+[tools]
+jq = "1.8.2"
+
+[task_config]
+includes = ["tasks.toml"]

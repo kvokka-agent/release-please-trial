@@ -1,0 +1,16 @@
+name: Checks
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: kvokka/gh-workflows/.github/actions/setup-checks@d7a59768d7569cc17a27079da88e0991d285833c
+      - uses: kvokka/gh-workflows/.github/actions/checks@d7a59768d7569cc17a27079da88e0991d285833c
