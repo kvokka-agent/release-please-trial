@@ -63,6 +63,11 @@
         "./hyperframes-registry",
         "./media-use"
       ]
+    },
+    {
+      "name": "fresh",
+      "source": "./plugins/fresh",
+      "description": "A watcher outside the session leaves it a note, or holds it: until released, its shell commands may only list and delete files."
     }
   ]
 }
