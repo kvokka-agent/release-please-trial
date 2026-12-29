@@ -36,3 +36,4 @@ release itself.
 - The hook reads words, quotes and operators. It refuses substitutions, here-documents and any redirection to a file
   other than `/dev/null`. It does not look into what `find -exec` runs or an option writes, such as `sort -o`.
 - A command that already runs goes on. Stopping it is the watcher's part.
+Two.
