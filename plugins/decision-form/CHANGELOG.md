@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/kvokka-agent/release-please-trial/compare/decision-form-v0.2.4...decision-form-v0.2.5) (2026-12-29)
+
+
+### Internal
+
+* Release each plugin through one release pull request ([c28cbb4](https://github.com/kvokka-agent/release-please-trial/commit/c28cbb4205e9d4863aadd2af0b5344ae7ff7de3b))
+
 ## 0.2.4
 
 - Enlarge row titles, questions, context, options and the answer field to 140% of the theme's font sizes.
