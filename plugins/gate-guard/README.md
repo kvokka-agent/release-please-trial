@@ -24,3 +24,4 @@ a `cd` into another repository.
 
 Needs `jq`, `git` and `awk`.
 One.
+z
