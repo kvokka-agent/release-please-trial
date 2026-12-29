@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/kvokka-agent/release-please-trial/compare/before-after-v0.1.2...before-after-v0.1.3) (2026-12-29)
+
+
+### Fixed
+
+* **before-after:** Wait for fonts ([fa04541](https://github.com/kvokka-agent/release-please-trial/commit/fa04541b1ef7f1aea2dc5a61bc6ac3fc1543375e))
+* **before-after:** Wait for fonts ([3dc2f64](https://github.com/kvokka-agent/release-please-trial/commit/3dc2f647f0025d89ed6643285adf8f7850624982))
+
 ## [0.1.2](https://github.com/kvokka-agent/release-please-trial/compare/before-after-v0.1.1...before-after-v0.1.2) (2026-12-29)
 
 

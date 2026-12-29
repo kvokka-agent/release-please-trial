@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/kvokka-agent/release-please-trial/compare/user-report-v0.8.1...user-report-v0.9.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **user-report:** Report in one language ([#21](https://github.com/kvokka-agent/release-please-trial/issues/21))
+
+### Added
+
+* **user-report:** Report in one language ([#21](https://github.com/kvokka-agent/release-please-trial/issues/21)) ([615b2c6](https://github.com/kvokka-agent/release-please-trial/commit/615b2c67cf85e518b44fd59c49fc2136ce692ba5))
+
 ## [0.8.1](https://github.com/kvokka-agent/release-please-trial/compare/user-report-v0.8.0...user-report-v0.8.1) (2026-12-29)
 
 
