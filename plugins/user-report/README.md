@@ -162,3 +162,4 @@ projection schema and client RPCs. A timeout can leave an unlinked side chat. Ch
 and `last-error` in the plugin data directory. This directory also holds report files and render
 reservations. Keep PNGs while their Markdown references are in use. Remove user-report with
 `codex plugin remove user-report@kvokka-harness-plugins` in the same Codex home.
+Three.
